@@ -9,7 +9,7 @@ using SalesOrder.Api.Services;
 namespace SalesOrder.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/[controller]/[action]")]
 public class ProductsController : ControllerBase
 {
     private readonly IProductService _productService;
