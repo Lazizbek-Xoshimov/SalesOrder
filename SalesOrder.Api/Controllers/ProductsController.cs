@@ -2,153 +2,90 @@
 using System.Data.Common;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
+using SalesOrder.Api.Exceptions;
 using SalesOrder.Api.Models;
+using SalesOrder.Api.Services;
 
 namespace SalesOrder.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/[controller]/[action]")]
 public class ProductsController : ControllerBase
 {
-    private readonly IDbConnection _dbConnection;
+    private readonly IProductService _productService;
 
-    public ProductsController(IDbConnection dbConnection)
+    public ProductsController(IProductService productService)
     {
-        _dbConnection = dbConnection;
+        _productService = productService;
     }
 
     [HttpPost]
     public async Task<ActionResult> AddProductAsync([FromBody] Product product)
     {
-        string insertCommand =
-            """
-            INSERT INTO products (id, name, description, price, quantity, is_active, created_at)
-                values
-                (@Id, @Name, @Description, @Price, @Quantity, @IsActive, @CreatedAt);
-            """;
-
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(insertCommand, new
+        try
         {
-            Id = Guid.NewGuid(),
-            Name = product.Name,
-            Description = product.Description,
-            Price = product.Price,
-            Quantity = product.Quantity,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        });
-
-        if (modifiedRowsNumber.Equals(0))
-            return Conflict();
-
-        return Created();
+            await _productService.InsertProductAsync(product);
+            return Created();
+        }
+        catch(ConflictException ex)
+        {
+            return Conflict(ex.Message);
+        }
     }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Product>>> GetAllProductAsync()
     {
-        string selectAllQuery =
-            """
-            SELECT 
-                id,
-                name,
-                description,
-                price,
-                quantity,
-                is_active AS isactive,
-                created_at AS createdat,
-                updated_at AS updatedat
-            FROM products;
-            """;
-
-        var products = await _dbConnection.QueryAsync<Product>(selectAllQuery);
-
-        if (products.Count().Equals(0))
-            return NotFound();
-
-        return Ok(products);
+        try
+        {
+            IEnumerable<Product> products = await _productService.SelectAllProductAsync();
+            return Ok(products);
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 
-    [HttpGet("{productId}")]
-    public async Task<ActionResult<Product>> GetProductByIdAsync([FromRoute] Guid productId)
+    [HttpGet("{id}")]
+    public async Task<ActionResult<Product>> GetProductByIdAsync([FromRoute] Guid id)
     {
-        string selectProductQuery =
-            """
-            SELECT 
-                id,
-                name,
-                description,
-                price,
-                quantity,
-                is_active AS isactive,
-                created_at AS createdat,
-                updated_at AS updatedat
-            FROM products
-            WHERE id = @Id;
-            """;
-
-        Product product = await _dbConnection.QueryFirstOrDefaultAsync<Product>(selectProductQuery, new
+        try
         {
-            Id = productId
-        });
-
-        if (product is null)
-            return NotFound();
-
-        return Ok(product);
+            Product product = await _productService.SelectProductByIdAsync(id);
+            return Ok(product);
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 
     [HttpPut]
     public async Task<ActionResult> UpdateProductAsync([FromBody] Product product)
     {
-        string updateQuery =
-            """
-            UPDATE products 
-            SET
-                name = @Name,
-                description = @Description,
-                price = @Price,
-                quantity = @Quantity,
-                is_active = @IsActive,
-                created_at = @CreatedAt,
-                updated_at = @UpdatedAt
-            WHERE id = @Id;
-            """;
-
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(updateQuery, new
+        try
         {
-            Id = product.Id,
-            Name = product.Name,
-            Description = product.Description,
-            Price = product.Price,
-            Quantity = product.Quantity,
-            IsActive = product.IsActive,
-            CreatedAt = product.CreatedAt,
-            UpdatedAt = DateTime.UtcNow
-        });
-
-        if (modifiedRowsNumber.Equals(0))
-            return NotFound();
-
-        return Ok();
+            await _productService.UpdateProductAsync(product);
+            return Ok();
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 
-    [HttpDelete("{productId}")]
-    public async Task<ActionResult> DeleteProductAsync([FromRoute] Guid productId)
+    [HttpDelete("{id}")]
+    public async Task<ActionResult> DeleteProductAsync([FromRoute] Guid id)
     {
-        string deleteQuery =
-            """
-            DELETE FROM products WHERE id = @Id;
-            """;
-
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(deleteQuery, new
+        try
         {
-            Id = productId
-        });
-
-        if (modifiedRowsNumber.Equals(0))
-            return NotFound();
-
-        return Ok();
+            await _productService.DeleteProductAsync(id);
+            return Ok();
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 }
