@@ -5,6 +5,7 @@ namespace SalesOrder.Api.Models;
 public class Product
 {
     // basic information
+    [Key]
     [Required(ErrorMessage = "The product ID must be entered.")]
     public Guid Id { get; set; }
 

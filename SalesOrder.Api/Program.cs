@@ -1,5 +1,6 @@
-using System.Data;
-using Npgsql;
+using Microsoft.EntityFrameworkCore;
+using SalesOrder.Api.Contexts;
+using SalesOrder.Api.Repositories;
 using SalesOrder.Api.Services;
 using Scalar.AspNetCore;
 
@@ -12,11 +13,14 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // reading the database connection address
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-builder.Services.AddScoped<IDbConnection>(_ => new NpgsqlConnection(connectionString));
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // registering a service with spesific lifetime in a Dependency Injection (DI) container
 builder.Services.AddScoped<IProductService, ProductService>();
+
+// registering a repository with spesific lifetime in a Dependency Injection (DI) container
+builder.Services.AddTransient<IProductRepository, ProductRepository>();
 
 var app = builder.Build();
 

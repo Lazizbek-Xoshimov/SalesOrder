@@ -4,9 +4,9 @@ namespace SalesOrder.Api.Services;
 
 public interface IProductService
 {
-    public Task InsertProductAsync(Product product);
-    public Task<IEnumerable<Product>> SelectAllProductAsync();
-    public Task<Product> SelectProductByIdAsync(Guid productId);
-    public Task UpdateProductAsync(Product product);
-    public Task DeleteProductAsync(Guid productId);
+    public Task AddProductAsync(Product product);
+    public IQueryable<Product> RetrieveAllProductAsync();
+    public Task<Product> RetrieveProductById(Guid productId);
+    public Task<Product> ModifyProductAsync(Product product);
+    public Task<Product> RemoveProductByIdAsync(Guid productId);
 }
