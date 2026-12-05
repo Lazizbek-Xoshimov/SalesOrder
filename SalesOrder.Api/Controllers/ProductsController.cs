@@ -1,6 +1,4 @@
-﻿using System.Data;
-using System.Data.Common;
-using Dapper;
+﻿using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using SalesOrder.Api.Exceptions;
 using SalesOrder.Api.Models;
@@ -20,72 +18,76 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult> AddProductAsync([FromBody] Product product)
+    public async Task<ActionResult> AddAsync([FromBody] Product product)
     {
         try
         {
-            await _productService.InsertProductAsync(product);
-            return Created();
+            await _productService.AddProductAsync(product);
+            return StatusCode(StatusCodes.Status201Created, product);
         }
-        catch(ConflictException ex)
+        catch(ValidationException ex)
         {
-            return Conflict(ex.Message);
+            return StatusCode(StatusCodes.Status400BadRequest, ex.Message);
         }
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Product>>> GetAllProductAsync()
+    public async Task<ActionResult<IQueryable<Product>>> GetAllAsync()
     {
         try
         {
-            IEnumerable<Product> products = await _productService.SelectAllProductAsync();
-            return Ok(products);
+            IQueryable<Product> products = _productService.RetrieveAllProductAsync();
+            return StatusCode(StatusCodes.Status200OK, products);
         }
         catch (NotFoundException ex)
         {
-            return NotFound(ex.Message);
+            return StatusCode(StatusCodes.Status404NotFound, ex.Message);
         }
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<Product>> GetProductByIdAsync([FromRoute] Guid id)
+    public async Task<ActionResult<Product>> GetByIdAsync([FromRoute] Guid id)
     {
         try
         {
-            Product product = await _productService.SelectProductByIdAsync(id);
-            return Ok(product);
+            Product product = await _productService.RetrieveProductById(id);
+            return StatusCode(StatusCodes.Status200OK, product);
         }
         catch (NotFoundException ex)
         {
-            return NotFound(ex.Message);
+            return StatusCode(StatusCodes.Status404NotFound, ex.Message);
         }
     }
 
     [HttpPut]
-    public async Task<ActionResult> UpdateProductAsync([FromBody] Product product)
+    public async Task<ActionResult> UpdateAsync([FromBody] Product product)
     {
         try
         {
-            await _productService.UpdateProductAsync(product);
-            return Ok();
+            await _productService.ModifyProductAsync(product);
+            return StatusCode(StatusCodes.Status200OK, product);
+        }
+        catch (ValidationException ex)
+        {
+            return StatusCode(StatusCodes.Status400BadRequest, ex.Message);
         }
         catch (NotFoundException ex)
         {
-            return NotFound(ex.Message);
+            return StatusCode(StatusCodes.Status404NotFound, ex.Message);
         }
     }
 
     [HttpDelete("{id}")]
-    public async Task<ActionResult> DeleteProductAsync([FromRoute] Guid id)
+    public async Task<ActionResult> DeleteAsync([FromRoute] Guid id)
     {
         try
         {
-            await _productService.DeleteProductAsync(id);
-            return Ok();
+            Product removedProduct = await _productService.RemoveProductByIdAsync(id);
+            return StatusCode(StatusCodes.Status200OK, removedProduct);
         }
         catch (NotFoundException ex)
         {
-            return NotFound(ex.Message);
+            return StatusCode(StatusCodes.Status404NotFound, ex.Message);
         }
     }
 }

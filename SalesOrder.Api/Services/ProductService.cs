@@ -1,60 +1,32 @@
-﻿using System.Data;
-using Dapper;
-using SalesOrder.Api.Exceptions;
+﻿using SalesOrder.Api.Exceptions;
 using SalesOrder.Api.Models;
+using SalesOrder.Api.Repositories;
 
 namespace SalesOrder.Api.Services;
 
 public class ProductService : IProductService
 {
-    private readonly IDbConnection _dbConnection;
+    private readonly IProductRepository _productRepository;
 
-    public ProductService(IDbConnection dbConnection)
+    public ProductService(IProductRepository productRepository)
     {
-        _dbConnection = dbConnection;
+        _productRepository = productRepository;
     }
 
-    public async Task InsertProductAsync(Product product)
+    public async Task AddProductAsync(Product product)
     {
-        string insertCommand =
-            """
-            INSERT INTO products (id, name, description, price, quantity, is_active, created_at)
-                values
-                (@Id, @Name, @Description, @Price, @Quantity, @IsActive, @CreatedAt);
-            """;
+        if (product is null)
+            throw new ValidationException("Product is null.");
 
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(insertCommand, new
-        {
-            Id = product.Id,
-            Name = product.Name,
-            Description = product.Description,
-            Price = product.Price,
-            Quantity = product.Quantity,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        });
+        int isModified = await _productRepository.InsertProductAsync(product);
 
-        if (modifiedRowsNumber.Equals(0))
-            throw new ConflictException($"{product.Id} product ID already exists.");
+        if (isModified.Equals(0))
+            throw new Exception($"{product.Id} product ID already exists.");
     }
 
-    public async Task<IEnumerable<Product>> SelectAllProductAsync()
+    public IQueryable<Product> RetrieveAllProductAsync()
     {
-        string selectAllQuery =
-            """
-            SELECT 
-                id,
-                name,
-                description,
-                price,
-                quantity,
-                is_active AS isactive,
-                created_at AS createdat,
-                updated_at AS updatedat
-            FROM products;
-            """;
-
-        var products = await _dbConnection.QueryAsync<Product>(selectAllQuery);
+        IQueryable<Product> products = _productRepository.SelectAllProductAsync();
 
         if (products.Count().Equals(0))
             throw new NotFoundException("The products table is empty.");
@@ -62,27 +34,9 @@ public class ProductService : IProductService
         return products;
     }
 
-    public async Task<Product> SelectProductByIdAsync(Guid productId)
+    public async Task<Product> RetrieveProductById(Guid productId)
     {
-        string selectProductQuery =
-            """
-            SELECT 
-                id,
-                name,
-                description,
-                price,
-                quantity,
-                is_active AS isactive,
-                created_at AS createdat,
-                updated_at AS updatedat
-            FROM products
-            WHERE id = @Id;
-            """;
-
-        Product product = await _dbConnection.QueryFirstOrDefaultAsync<Product>(selectProductQuery, new
-        {
-            Id = productId
-        });
+        Product product = await _productRepository.SelectProductByIdAsync(productId);
 
         if (product is null)
             throw new NotFoundException($"{productId} product ID was not found.");
@@ -90,51 +44,28 @@ public class ProductService : IProductService
         return product;
     }
 
-    public async Task UpdateProductAsync(Product product)
+    public async Task<Product> ModifyProductAsync(Product product)
     {
-        string updateQuery =
-            """
-            UPDATE products 
-            SET
-                name = @Name,
-                description = @Description,
-                price = @Price,
-                quantity = @Quantity,
-                is_active = @IsActive,
-                created_at = @CreatedAt,
-                updated_at = @UpdatedAt
-            WHERE id = @Id;
-            """;
+        if (product is null)
+            throw new ValidationException("Product is null.");
 
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(updateQuery, new
-        {
-            Id = product.Id,
-            Name = product.Name,
-            Description = product.Description,
-            Price = product.Price,
-            Quantity = product.Quantity,
-            IsActive = product.IsActive,
-            CreatedAt = product.CreatedAt,
-            UpdatedAt = DateTime.UtcNow
-        });
-
-        if (modifiedRowsNumber.Equals(0))
+        Product modifiedProduct = await _productRepository.SelectProductByIdAsync(product.Id);
+            
+        if (modifiedProduct is null)
             throw new NotFoundException($"{product.Id} product ID was not found.");
+
+        return await _productRepository.UpdateProductAsync(product);
     }
 
-    public async Task DeleteProductAsync(Guid productId)
+    public async Task<Product> RemoveProductByIdAsync(Guid productId)
     {
-        string deleteQuery =
-            """
-            DELETE FROM products WHERE id = @Id;
-            """;
+        Product product = await _productRepository.SelectProductByIdAsync(productId);
 
-        int modifiedRowsNumber = await _dbConnection.ExecuteAsync(deleteQuery, new
-        {
-            Id = productId
-        });
-
-        if (modifiedRowsNumber.Equals(0))
+        if (product is null)
             throw new NotFoundException($"{productId} product ID was not found.");
+
+        await _productRepository.DeleteProductAsync(product);
+
+        return product;
     }
 }
